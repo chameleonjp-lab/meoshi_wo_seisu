@@ -1614,12 +1614,18 @@ function requestInlineStart(modeKey) {
 
     function saveBest() {
       const key = game.mode.bestKey;
-      const current = Number(readStored(key));
-      if (!current || game.turns < current) {
-        game.isBestUpdated = writeStored(key, String(game.turns));
-      } else {
-        game.isBestUpdated = false;
-      }
+      game.isBestUpdated = false;
+      try {
+        // Only null is an absent record; a failed or unknown read must not overwrite it.
+        const raw = localStorage.getItem(key);
+        const current = raw === null ? null : Number(raw);
+        const valid = raw === null || (Number.isSafeInteger(current) && current >= 0 && String(current) === raw);
+        if (valid && Number.isSafeInteger(game.turns) && game.turns > 0 &&
+            (current === null || game.turns < current)) {
+          const next = String(game.turns);
+          game.isBestUpdated = writeStored(key, next) && localStorage.getItem(key) === next;
+        }
+      } catch (_) {}
       updateHomeInfo();
     }
 
