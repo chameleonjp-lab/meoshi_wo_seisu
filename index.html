@@ -514,6 +514,22 @@
       text-align: right;
     }
 
+    .result-share-details {
+      margin: 7px 0 0;
+      text-align: left;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(255,255,255,.06);
+      color: var(--muted);
+      font-size: .88rem;
+    }
+    .result-share-details summary { cursor: pointer; }
+    .result-share-details .button-stack { margin: 8px 0 0; }
+    #resultShareHint:empty,
+    #resultShareDetails[hidden],
+    #resultShareSave[hidden] { display: none; }
+
     .send-status {
       margin-top: 10px;
       padding: 8px 10px;
@@ -763,6 +779,14 @@
             <a id="rankingLink" class="btn ghost" href="https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html?game=meoshi_wo_seisu" target="_blank" rel="noopener noreferrer" data-l10n="ranking">ランキング</a>
             <a class="btn ghost" href="https://chameleonjp-lab.github.io/chameleonjp_lab/" data-l10n="labHome">カメレオンJPの実験場へ</a>
           </div>
+          <details id="resultShareDetails" class="result-share-details" hidden>
+            <summary></summary>
+            <p id="resultShareHint" role="status"></p>
+            <div class="button-stack">
+              <a id="resultShareSave" class="btn ghost" download="meoshi-result.png" hidden></a>
+              <a id="resultShareIntent" class="btn ghost" target="_blank" rel="noopener noreferrer"></a>
+            </div>
+          </details>
         </div>
       </section>
     </div>
@@ -1029,6 +1053,7 @@
     }
 
     function showScreen(name) {
+      if (activeScreen === 'result' && name !== 'result') clearResultShareImage();
       activeScreen = name;
       Object.values(dom.screens).forEach((screen) => screen.classList.remove('active'));
       dom.screens[name].classList.add('active');
@@ -1607,6 +1632,7 @@ function requestInlineStart(modeKey) {
       showScreen('result');
 
       const result = game;
+      prepareResultShareImage(result);
       const refresh = () => loadResultRanking(result);
       if (type === 'clear' && result.play?.name) void submitScore().then(refresh, refresh);
       else void refresh();
@@ -1848,6 +1874,181 @@ function requestInlineStart(modeKey) {
       return lines.join('\n');
     }
 
+    const resultImageCopies = {
+      ja: ['画像の保存と投稿','結果画像を保存','Xの投稿画面を開く','保存した画像を添付してください。','画像を用意できませんでした。本文を共有できます。'],
+      en: ['Save image and post','Save result image','Open the X composer','Attach the saved image to your post.','Image unavailable. Text can still be shared.'],
+      es: ['Guardar imagen y publicar','Guardar imagen del resultado','Abrir el editor de X','Adjunta la imagen guardada.','Imagen no disponible. Puedes compartir el texto.'],
+      'pt-BR': ['Salvar imagem e publicar','Salvar imagem do resultado','Abrir a janela de publicação do X','Anexe a imagem salva.','Imagem indisponível. Você pode compartilhar o texto.'],
+      'zh-Hans': ['保存图片并发帖','保存结果图片','打开 X 发帖页面','请附上已保存的图片。','无法生成图片，仍可分享文字。'],
+      'zh-Hant': ['儲存圖片並發文','儲存結果圖片','開啟 X 發文頁面','請附上已儲存的圖片。','無法產生圖片，仍可分享文字。'],
+      fr: ['Enregistrer et publier','Enregistrer l’image du résultat','Ouvrir la rédaction sur X','Joignez l’image enregistrée.','Image indisponible. Le texte reste partageable.'],
+      de: ['Bild speichern und posten','Ergebnisbild speichern','X-Editor öffnen','Hänge das gespeicherte Bild an.','Bild nicht verfügbar. Der Text kann geteilt werden.'],
+      ko: ['이미지 저장 및 게시','결과 이미지 저장','X 게시 화면 열기','저장한 이미지를 첨부하세요.','이미지를 생성하지 못했습니다. 텍스트는 공유할 수 있습니다.'],
+      ru: ['Сохранить изображение и опубликовать','Сохранить изображение результата','Открыть редактор X','Прикрепите сохранённое изображение.','Изображение недоступно. Можно поделиться текстом.'],
+      it: ['Salva immagine e pubblica','Salva l’immagine del risultato','Apri il compositore di X','Allega l’immagine salvata.','Immagine non disponibile. Puoi condividere il testo.'],
+      id: ['Simpan gambar dan unggah','Simpan gambar hasil','Buka penulis kiriman X','Lampirkan gambar yang tersimpan.','Gambar tidak tersedia. Teks masih dapat dibagikan.'],
+      tr: ['Görseli kaydet ve paylaş','Sonuç görselini kaydet','X gönderi ekranını aç','Kaydettiğin görseli ekle.','Görsel hazırlanamadı. Metni paylaşabilirsin.'],
+      vi: ['Lưu ảnh và đăng','Lưu ảnh kết quả','Mở trình soạn bài đăng X','Đính kèm ảnh đã lưu.','Không tạo được ảnh. Bạn vẫn có thể chia sẻ văn bản.'],
+      th: ['บันทึกภาพและโพสต์','บันทึกภาพผลลัพธ์','เปิดหน้าเขียนโพสต์ X','แนบภาพที่บันทึกไว้','สร้างภาพไม่ได้ แต่ยังแชร์ข้อความได้']
+    };
+    let resultShareImage = null;
+
+    function clearResultShareImage() {
+      if (resultShareImage?.download) URL.revokeObjectURL(resultShareImage.download);
+      resultShareImage = null;
+      $('resultShareDetails').open = false;
+      $('resultShareDetails').hidden = true;
+      $('resultShareSave').hidden = true;
+      $('resultShareSave').removeAttribute('href');
+      $('resultShareIntent').removeAttribute('href');
+      $('resultShareHint').textContent = '';
+      dom.shareResultBtn.disabled = true;
+    }
+
+    function captureResultShareImage(result) {
+      const labels = resultImageCopies[language] || resultImageCopies.en;
+      const rows = Array.from(dom.resultGrid.querySelectorAll('.result-row'),
+        node => Array.from(node.children, child => child.textContent.trim()));
+      const text = buildResultShareText().split('\n').slice(0,-1).join('\n');
+      return {
+        locale:language, labels, rows, text, result,
+        title:language === 'ja' ? '目押しを制す' : t('shareTitle'),
+        outcome:dom.resultTitle.textContent.trim(), won:result.resultType === 'clear',
+        pb:result.isBestUpdated === true
+      };
+    }
+
+    function paintResultShareImage(view) {
+      const canvas=document.createElement('canvas'), c=canvas.getContext('2d');
+      if (!c) return null;
+      canvas.width=900;
+      const serif='system-ui, -apple-system, "Noto Sans CJK JP", sans-serif';
+      const font=(size,weight)=>`${weight} ${size}px ${serif}`;
+      const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter(view.locale,{granularity:'word'}):null;
+      const graphemes=typeof Intl.Segmenter==='function'?new Intl.Segmenter(view.locale,{granularity:'grapheme'}):null;
+      const parts=(seg,s)=>seg?[...seg.segment(s)].map(x=>x.segment):Array.from(s);
+      const text=[], cards=[];
+      function label(s,x,y,limit,size,weight,color,align='left'){
+        c.font=font(size,weight);
+        let current='';
+        const add=segment=>{
+          if(!current&&!segment.trim())return;
+          if(current&&c.measureText(current+segment).width>limit){
+            text.push({s:current.trimEnd(),x,y,size,weight,color,align});y+=Math.ceil(size*1.29);
+            current=segment.trimStart();
+          } else current+=segment;
+        };
+        for (const token of parts(segmenter,s)) {
+          if(c.measureText(token).width<=limit)add(token);
+          else parts(graphemes,token).forEach(add);
+        }
+        if(current){text.push({s:current.trimEnd(),x,y,size,weight,color,align});y+=Math.ceil(size*1.29);}
+        return y;
+      }
+      let y=label(view.title,450,67,742,30,900,'#facc15','center')+6;
+      y=label(view.outcome,450,y,742,63,900,'#f6f8ff','center')+38;
+      for(const [[k,v],i] of view.rows.map((row,i)=>[row,i])){
+        const final=i===4, best=i===9&&view.pb, start=y;
+        const left=label(k,95,y+(final?26:19),407,final?31:28,820,'#f6f8ff');
+        const leftY=final?18:best?17:19;
+        const valueSize=final?51:best?34:30;
+        // Preserve digits/currency as one value when it can fit at a legible size.
+        c.font=font(valueSize,900);
+        const valueFit=Math.max(25,Math.min(valueSize,Math.floor(valueSize*275/Math.max(1,c.measureText(v).width))));
+        const right=label(v,806,y+leftY,275,valueFit,900,best?'#ffe27a':'#f6f8ff','right');
+        y=Math.max(left,right)+17;
+        cards.push({y:start,height:y-start,final,best});
+        y+=12;
+      }
+      canvas.height=y+41;
+      const bg=c.createRadialGradient(450,-136,40,450,215,canvas.height*.82);
+      bg.addColorStop(0,'#263653');bg.addColorStop(.51,'#121a2a');bg.addColorStop(1,'#070a10');
+      c.fillStyle=bg;c.fillRect(0,0,900,canvas.height);
+      const outline=(x,y,w,h,rad,fill,stroke)=>{
+        c.beginPath();c.roundRect(x,y,w,h,rad);c.fillStyle=fill;c.fill();
+        c.strokeStyle=stroke;c.lineWidth=2;c.stroke();
+      };
+      const card=c.createLinearGradient(0,26,0,canvas.height-26);
+      card.addColorStop(0,'#1a2234');card.addColorStop(1,'#0f141f');
+      outline(30,28,840,canvas.height-56,34,card,'#ffffff24');
+      for(const {y,height,final,best} of cards){
+        outline(72,y,756,height,19,final?'#212e48':best?'#32303a':'#ffffff12',final?'#6798f26b':best?'#facc1555':'#ffffff24');
+      }
+      c.textBaseline='top';
+      for(const r of text){
+        c.font=font(r.size,r.weight);c.fillStyle=r.color;c.textAlign=r.align;c.fillText(r.s,r.x,r.y);
+      }
+      return canvas;
+    }
+
+    function prepareResultShareImage(result) {
+      clearResultShareImage();
+      const view = captureResultShareImage(result);
+      const entry={view, ready:false, nativeFailed:false, busy:false};
+      resultShareImage=entry;
+      const intent=new URL('https://x.com/intent/tweet');
+      intent.search=new URLSearchParams({text:view.text,url:GAME_URL});
+      entry.intent=intent.href;
+      $('resultShareDetails').querySelector('summary').textContent=view.labels[0];
+      $('resultShareSave').textContent=view.labels[1];
+      $('resultShareIntent').textContent=view.labels[2];
+      $('resultShareIntent').href=entry.intent;
+      $('resultShareDetails').hidden=false;
+      dom.shareResultBtn.setAttribute('aria-busy','true');
+      const current=()=>resultShareImage===entry && game===result && activeScreen==='result';
+      const complete=()=>{
+        if(!current())return;
+        entry.ready=true;dom.shareResultBtn.disabled=false;dom.shareResultBtn.removeAttribute('aria-busy');
+        if(!entry.download)$('resultShareHint').textContent=view.labels[4];
+      };
+      try {
+        const canvas=paintResultShareImage(view);
+        if(!canvas){complete();return;}
+        canvas.toBlob(blob=>{
+          if(!current())return;
+          try {
+            if(blob){
+              entry.download=URL.createObjectURL(blob);
+              $('resultShareSave').href=entry.download;
+              $('resultShareSave').hidden=false;
+              try { if(typeof File==='function') entry.file=new File([blob],'meoshi-result.png',{type:'image/png'}); }
+              catch { /* older browser: keep the Blob download */ }
+            }
+          }catch{ /* URL creation unavailable: share text instead */ }
+          finally{complete();}
+        },'image/png');
+      }catch{complete();}
+    }
+
+    async function sharePreparedResultImage() {
+      const entry=resultShareImage;
+      if(activeScreen!=='result'||!entry?.ready||entry.busy||entry.view.result!==game)return;
+      const payload={files:[entry.file],text:entry.view.text,url:GAME_URL};
+      let native=false;
+      try {
+        native=!entry.nativeFailed&&entry.file&&typeof navigator.share==='function'&&
+          navigator.canShare?.({files:[entry.file]})===true&&navigator.canShare(payload)===true;
+      }catch {}
+      if(native){
+        entry.busy=true;
+        try { await navigator.share(payload); }
+        catch(error){
+          if(resultShareImage===entry&&error?.name!=='AbortError'){
+            entry.nativeFailed=true;
+            $('resultShareHint').textContent=entry.view.labels[3];
+            $('resultShareDetails').open=true;
+          }
+        }finally{entry.busy=false;}
+        return;
+      }
+      $('resultShareDetails').open=true;
+      if(entry.download){
+        $('resultShareHint').textContent=entry.view.labels[3];
+        $('resultShareSave').click();
+      }
+      window.open(entry.intent,'_blank','noopener,noreferrer');
+    }
+
     function shareText(text) {
       const intent = new URL('https://x.com/intent/tweet');
       intent.searchParams.set('text', text);
@@ -1984,7 +2185,7 @@ function requestInlineStart(modeKey) {
       bindTap(dom.resumeBtn, resumeGame);
       bindTap(dom.pauseRetireBtn, retireGame);
       bindTap(dom.sendScoreBtn, submitScore);
-      dom.shareResultBtn.addEventListener('click', () => shareText(buildResultShareText()));
+      dom.shareResultBtn.addEventListener('click', sharePreparedResultImage);
       dom.retryResultRanking.addEventListener("click", () => void loadResultRanking(game));
       bindTap(dom.retryBtn, retrySameMode);
       bindTap(dom.finishBtn, finishToHome);
