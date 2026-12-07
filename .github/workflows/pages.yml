@@ -11,6 +11,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   verify:
+    container: mcr.microsoft.com/playwright:v1.62.1-noble
     if: github.repository == 'chameleonjp-lab/meoshi_wo_seisu'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -18,6 +19,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+      - run: node tests/play-start-recovery-browser.cjs
+      - run: BROWSER_ENGINE=webkit node tests/play-start-recovery-browser.cjs
       - name: Validate and stage only approved runtime files
         id: stage
         shell: bash
