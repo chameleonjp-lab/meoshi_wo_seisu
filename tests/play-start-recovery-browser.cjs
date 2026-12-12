@@ -431,6 +431,25 @@ async function main(){
     await reopened.close();
    }
   }
+  const pair=await open('denied&offline&blockFactory');
+  const pairId='af61c356-92f0-4420-b7bd-061bd17540fe';
+  const independent=await pair.evaluate(async ({id,begin})=>{
+   const easy=makeHandoff('meoshi_wo_seisu_normal');
+   const hard=makeHandoff('meoshi_wo_seisu_hard');
+   const key=mode=>'meoshi_wo_seisu_'+mode+':play-start-handoff:v1:'+id;
+   easy.record(id);hard.record(id);
+   await Promise.all([easy.flush(),hard.flush()]);
+   for(let spin=0;spin<12;spin++)await Promise.resolve();
+   window.denied=false;window.clock+=30000;
+   const prior=JSON.stringify({startedAt:begin-1000,legacyAttempted:true});
+   localStorage.setItem(key('normal'),prior);
+   for(const timer of storageRetryCallbacks.splice(0))timer.fn();
+   return {easy:localStorage.getItem(key('normal')),hard:JSON.parse(localStorage.getItem(key('hard'))),prior,loads};
+  },{id:pairId,begin});
+  assert.equal(independent.easy,independent.prior);
+  assert.deepEqual(independent.hard,{startedAt:begin,legacyAttempted:false});
+  assert.equal(independent.loads,0);
+  await pair.close();
   assert.deepEqual(unexpected,[]);
   console.log('PASS '+(engine===webkit?'WebKit':'Chromium')+': original play receipt survives offline/denied tab close, sends once after durable handoff is possible, no external traffic.');
  }finally{await browser.close();}
