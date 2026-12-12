@@ -833,7 +833,7 @@
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_drzcy0v97knU6FgjqSgBHw_0A9XPdFM';
     const CLIENT_VERSION = 'meoshi_wo_seisu_v20260611_quarter_speed_hard_reverse_hp500';
     const LAB_URL = 'https://chameleonjp-lab.github.io/chameleonjp_lab/';
-    const DETAIL_RANKING_URL = 'https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html';
+    const DETAIL_RANKING_URL = (globalThis.location?.origin === "https://chameleonjp.com" ? 'https://chameleonjp.com/chameleonjp_lab/ranking.html' : 'https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html');
     const DETAIL_DISPLAY_GAME_SLUG = 'meoshi_wo_seisu';
     const GAME_URL = 'https://chameleonjp-lab.github.io/meoshi_wo_seisu/';
 
@@ -843,8 +843,8 @@
     };
 
     const countStarts = (() => {
-const sharedURL = "https://chameleonjp-lab.github.io/chameleonjp_lab/play-start.js";
-const official = "https://chameleonjp-lab.github.io/meoshi_wo_seisu/";
+const sharedURL = (globalThis.location?.origin === "https://chameleonjp.com" ? "https://chameleonjp.com/chameleonjp_lab/play-start.js" : "https://chameleonjp-lab.github.io/chameleonjp_lab/play-start.js");
+const officialPath = "/meoshi_wo_seisu/";
 const pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const {createPlayStartBackup,hasPendingPlayStartJournal}=(()=>{
@@ -981,7 +981,7 @@ return {createPlayStartBackup,hasPendingPlayStartJournal};
 
 function createPlayStartHandoff(win, slug, {
   enabled = typeof win?.location?.pathname === "string" &&
-    win.location.origin + win.location.pathname.replace(/index\.html$/, "") === official,
+    (win.location.origin === "https://chameleonjp-lab.github.io" || win.location.origin === "https://chameleonjp.com") && win.location.pathname.replace(/index\.html$/, "") === officialPath,
   now = Date.now,
   load = attempt => import(/* @vite-ignore */ sharedURL + "?handoff=meoshi_wo_seisu-v1-" + attempt),
 } = {}) {
@@ -2677,6 +2677,12 @@ function requestInlineStart(modeKey) {
     updateHomeInfo();
     resizeCanvases();
     drawAllRows();
-  </script>
+
+if (globalThis.location?.origin === "https://chameleonjp.com") {
+  for (const link of document.querySelectorAll('a[href^="https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html"]')) {
+    link.href = location.origin + link.pathname + link.search + link.hash;
+  }
+}
+</script>
 </body>
 </html>

@@ -15,7 +15,12 @@ async function main(){
  const unexpected=[];
  try{
   const source=await readFile(resolve(root,'index.html'),'utf8');
-  const start=source.indexOf('const sharedURL = "https://chameleonjp-lab.github.io/chameleonjp_lab/play-start.js";');
+  const start=source.indexOf('const sharedURL = ');
+  const selection=source.slice(start,source.indexOf(';',start));
+  for(const site of ['https://chameleonjp-lab.github.io','https://chameleonjp.com']){
+    const selected=require('node:vm').runInNewContext(selection+';sharedURL',{location:{origin:site}});
+    assert.equal(selected,site+'/chameleonjp_lab/play-start.js');
+  }
   const finish=source.indexOf('      return Object.fromEntries(Object.entries(GAME_SLUGS).map(',start);
   assert.ok(start>=0 && finish>start);
   const body=source.slice(start,finish);
